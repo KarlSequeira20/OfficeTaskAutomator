@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoice desk</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23283593'/%3E%3Crect x='7' y='13' width='18' height='7' fill='%23ffe14d'/%3E%3C/svg%3E">
+<style>
+@font-face { font-family: Archivo; src: url(/static/archivo.woff2) format("woff2"); font-weight: 400 700; font-stretch: 100% 125%; }
+:root {
+  --ledger: #dfeae2; --ledger-deep: #cbdacf; --rule: #b3c8ba; --sheet: #fff;
+  --ink: #1c2445; --soft: #55607a; --carbon: #283593; --carbon-dark: #1b2570;
+  --marker: #ffe14d; --marker-pale: #fff7cc; --ok: #1b7243; --stop: #b3261e;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); background: var(--ledger); color: var(--ink);
+  font: 15px/1.45 Archivo, "Avenir Next", system-ui, sans-serif; font-variant-numeric: tabular-nums lining-nums; }
+button, input { font: inherit; color: inherit; font-variant-numeric: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--carbon); outline-offset: 2px; }
+[hidden] { display: none !important; }
+h1, h2, .none b { font-stretch: 120%; font-weight: 650; letter-spacing: -.01em; margin: 0; }
+
+/* folder tabs: the open one is joined to the desk under it */
+header { display: flex; align-items: end; gap: 34px; padding: 14px 24px 0; background: var(--carbon); color: #fff; }
+h1 { font-size: 23px; line-height: 1; padding-bottom: 15px; }
+nav { display: flex; gap: 4px; }
+nav button { border: 0; border-radius: 9px 9px 0 0; padding: 10px 20px 11px; background: #ffffff1f; color: #e4e8fb; }
+nav button:hover { background: #ffffff38; }
+nav button[aria-pressed=true] { background: var(--ledger); color: var(--ink); font-weight: 650; }
+nav button span { display: inline-block; min-width: 22px; margin-left: 9px; padding: 0 6px; border-radius: 4px; text-align: center; font-weight: 650; background: #ffffff26; }
+nav button[aria-pressed=true] span { background: var(--ledger-deep); }
+nav [data-tab=waiting] span.some { background: var(--marker); color: var(--ink); }
+.tools { margin-left: auto; display: flex; gap: 10px; padding-bottom: 10px; }
+.tools a, .tools label { padding: 8px 14px; border: 1px solid #ffffff66; border-radius: 6px; color: #fff; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.tools a:hover, .tools label:hover { background: #fff; color: var(--carbon); }
+.tools input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.tools label:focus-within, header :focus-visible { outline: 3px solid var(--marker); outline-offset: 2px; }
+
+main { display: grid; grid-template-columns: 318px minmax(0, 1fr) 410px; min-height: 0; }
+main:has(.form[hidden]) { grid-template-columns: 318px minmax(0, 1fr); }
+main.sheet { display: block; overflow: auto; }
+
+.list { overflow: auto; padding: 14px 0 20px; border-right: 1px solid var(--rule); }
+.slip { display: grid; grid-template-columns: 1fr auto; gap: 1px 12px; width: 100%; text-align: left; border: 0; background: none; padding: 11px 16px 11px 24px; border-bottom: 1px solid var(--rule); }
+.slip:hover { background: #ffffff70; }
+.slip[aria-current=true] { background: var(--sheet); }
+.slip b { font-weight: 650; } .slip b, .slip i { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slip i { font-style: normal; color: var(--soft); font-size: 13.5px; }
+.slip em { font-style: normal; text-align: right; } .slip small { text-align: right; color: var(--soft); font-size: 13.5px; }
+.waiting .slip i mark { background: linear-gradient(transparent 12%, var(--marker) 12% 88%, transparent 88%); color: var(--ink); padding: 0 4px; margin-left: -4px; }
+.now { padding: 11px 16px 12px 24px; border-bottom: 1px solid var(--rule); color: var(--soft); font-size: 13.5px; }
+.now b { display: block; color: var(--ink); font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.now::after { content: ""; display: block; height: 3px; margin-top: 8px; border-radius: 2px; background: linear-gradient(90deg, var(--carbon) 30%, var(--ledger-deep) 30%) 0 / 200%; animation: run 1.3s linear infinite; }
+@keyframes run { from { background-position: 100% } to { background-position: -100% } }
+.back { border: 0; background: none; color: var(--carbon); font-weight: 600; padding: 4px 24px 14px; text-decoration: underline; text-underline-offset: 4px; }
+
+.paper { overflow: auto; padding: 26px 30px; }
+.page { position: relative; width: fit-content; margin: 0 auto; box-shadow: 0 1px 2px #1c244533, 0 10px 30px #1c244526; background: #fff; cursor: zoom-in; }
+.page img { display: block; max-width: 100%; max-height: calc(100vh - 118px); min-height: 200px; }
+.big .page { cursor: zoom-out; } .big .page img { max-width: none; max-height: none; width: 1250px; }
+.mark { position: absolute; border: 0; padding: 0; box-sizing: content-box; border-bottom: 1.5px solid #28359366; background: none; mix-blend-mode: multiply; }
+.mark::before { content: ""; position: absolute; inset: -4px -6px; }
+.mark.ask { margin: -2px; padding: 2px; background: var(--marker); border: 0; border-radius: 2px; transform-origin: left; animation: swipe .45s .15s both cubic-bezier(.3, .7, .3, 1); }
+.mark.on { outline: 3px solid var(--carbon); outline-offset: 3px; border-radius: 1px; }
+@keyframes swipe { from { transform: scaleX(0); } }
+.stamp { position: absolute; right: 9%; bottom: 13%; padding: 10px 20px 11px; border: 4px double currentColor; border-radius: 8px; transform: rotate(-9deg); text-align: center; mix-blend-mode: multiply; opacity: .86; pointer-events: none; font-size: 13px; font-weight: 600; line-height: 1.3; background: #ffffffb0; }
+.stamp b { display: block; font-size: 32px; line-height: 1.1; font-stretch: 125%; font-weight: 700; }
+.stamp.saved { color: var(--ok); } .stamp.rejected { color: var(--stop); }
+.stamp.new { animation: thump .32s cubic-bezier(.2, 1.4, .5, 1) both; }
+@keyframes thump { from { transform: rotate(-3deg) scale(2); opacity: 0; } }
+.none { max-width: 400px; margin: 20vh auto; text-align: center; color: var(--soft); }
+.none b { display: block; font-size: 24px; line-height: 1.2; color: var(--ink); margin-bottom: 8px; }
+
+.form { background: var(--sheet); display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
+.scroll { overflow: auto; padding: 24px 26px; }
+h2 { font-size: 22px; line-height: 1.2; overflow-wrap: anywhere; }
+.from { color: var(--soft); margin: 6px 0 18px; font-size: 14px; overflow-wrap: anywhere; }
+.scroll a { color: var(--carbon); text-underline-offset: 3px; white-space: nowrap; }
+.why { list-style: none; margin: 0 -10px 20px; padding: 0; }
+.why li { padding: 9px 10px; background: var(--marker-pale); border-left: 5px solid var(--marker); }
+.why li + li { margin-top: 4px; }
+.saved .why li, .rejected .why li { background: #f1f4f2; border-color: var(--rule); }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 13px 14px; }
+.fields div { min-width: 0; } .fields .wide { grid-column: 1 / -1; }
+.fields label { display: block; font-size: 13.5px; color: var(--soft); margin-bottom: 2px; }
+.fields input { width: 100%; padding: 8px 10px; border: 1px solid #aab4c4; border-radius: 5px; background: #fff; }
+.fields input:focus { outline: 3px solid var(--carbon); outline-offset: -1px; }
+.fields input:read-only { border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; padding: 4px 0 6px; }
+.fields .ask input { background: var(--marker-pale); border-color: #a88b00; }
+.total input { font-size: 19px; font-weight: 650; padding-block: 5px !important; }
+details { margin-top: 22px; } summary { cursor: pointer; color: var(--soft); }
+ol { list-style: none; margin: 8px 0 0; padding: 0; font-size: 14px; }
+ol li { display: grid; grid-template-columns: 74px 1fr; padding: 6px 0; border-top: 1px solid #e2e9e4; overflow-wrap: anywhere; }
+ol time { color: var(--soft); }
+.do { padding: 14px 26px 18px; border-top: 1px solid var(--rule); background: var(--sheet); }
+.do div { display: flex; gap: 10px; }
+.do button { border-radius: 6px; padding: 11px 20px; font-weight: 650; border: 1.5px solid var(--carbon); background: #fff; color: var(--carbon); }
+.do .yes { flex: 1; background: var(--carbon); color: #fff; } .do .yes:hover { background: var(--carbon-dark); }
+.do .no { border-color: #aab4c4; color: var(--ink); } .do .no:hover { border-color: var(--stop); color: var(--stop); }
+.do button:disabled { opacity: .55; cursor: wait; }
+.error { color: var(--stop); margin: 0 0 10px; }
+
+/* the books */
+.books { padding: 26px 24px 60px; max-width: 1240px; margin: auto; }
+table { width: 100%; border-collapse: collapse; } tbody { background: var(--sheet); }
+th { text-align: left; font-weight: 500; color: var(--soft); font-size: 13.5px; }
+th, td { padding: 13px 16px; border-bottom: 1px solid var(--rule); }
+td:first-child { font-weight: 650; } .num { text-align: right; } td + td { white-space: nowrap; } td.num { font-weight: 650; } tbody td.num { border-left: 1px solid #e79b9b; }
+tbody tr { cursor: pointer; } tbody tr:hover td { background: #f3f8f4; }
+td button { border: 0; background: none; padding: 0; font-weight: inherit; text-align: left; }
+tfoot td { border-bottom: 3px double var(--ink); font-weight: 650; }
+
+.toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 12px 20px; border-radius: 7px; max-width: 92vw; z-index: 5; }
+.toast button { border: 0; background: none; color: var(--marker); font-weight: 650; text-decoration: underline; text-underline-offset: 4px; margin-left: 14px; padding: 0; }
+.toast button:focus-visible { outline-color: var(--marker); }
+body.drop::after { content: "Drop it to have it read"; position: fixed; inset: 14px; display: grid; place-content: center; background: #283593e0; color: #fff; font: 650 30px Archivo, sans-serif; border-radius: 14px; z-index: 9; }
+
+@media (max-width: 1120px) { main { grid-template-columns: 236px minmax(0, 1fr) 340px; } .paper { padding: 18px; } .slip { padding-left: 16px; } .scroll, .do { padding-inline: 20px; } }
+@media (max-width: 800px) {
+  html, body { height: auto; } body { min-height: 100%; }
+  header { flex-wrap: wrap; gap: 0 12px; padding: 12px 14px 0; align-items: center; } h1 { font-size: 18px; font-stretch: 112%; padding: 0; }
+  .tools { padding: 0; gap: 6px; } .tools a, .tools label { padding: 7px 9px; font-size: 13.5px; }
+  nav { order: 3; width: 100%; margin-top: 12px; } nav button { flex: 1; padding: 9px 4px 10px; } nav button span { margin-left: 5px; }
+  main { display: block; } .list { display: flex; overflow-x: auto; border: 0; padding: 0; border-bottom: 1px solid var(--rule); }
+  .slip, .now { flex: 0 0 264px; border: 0; border-right: 1px solid var(--rule); padding-left: 14px; } .back { flex: none; padding: 0 14px; }
+  .paper { padding: 16px; } .page img { max-height: 58vh; } .big .page img { width: 900px; }
+  .do { position: sticky; bottom: 0; } .fields input { font-size: 16px; } .fields .total input { font-size: 19px; } .none { margin: 9vh auto; padding: 0 20px; }
+  .books { padding: 0 0 40px; } th, td { padding: 11px 10px; } th:first-child, td:first-child { padding-left: 14px; } .more { display: none; } .toast { bottom: 88px; width: max-content; }
+}
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; } }
+</style>
+
+<header>
+  <h1>Invoice desk</h1>
+  <nav aria-label="Show">
+    <button data-tab="waiting">To check</button>
+    <button data-tab="saved">Saved</button>
+    <button data-tab="rejected">Rejected</button>
+  </nav>
+  <div class="tools">
+    <label>Add a file<input type="file" id="add" accept=".pdf,image/*"></label>
+    <a href="/export.csv">Download sheet</a>
+  </div>
+</header>
+<main id="main"></main>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
+const pause = ms => new Promise(r => setTimeout(r, ms));
+const FIELDS = [["seller", "Seller", "wide"], ["invoice_number", "Invoice number"], ["date", "Invoice date"], ["currency", "Currency"], ["total", "Total", "total"],
+  ["subtotal", "Subtotal"], ["tax", "Tax"], ["discount", "Discount"], ["due_date", "Due date"], ["buyer", "Billed to", "wide"]];
+const TABS = { waiting: "To check", saved: "Saved", rejected: "Rejected" };
+const SHORT = [["trick", "Message aimed at an AI"], ["copy", "Saved before"], ["sums", "Sums don't add up"], ["file", ""], ["total", "Total is unclear"], ["date", "Date is unclear"],
+  ["currency", "Currency is unclear"], ["seller", "Seller is unclear"], ["invoice_number", "Number is unclear"], ["pages", "Only partly read"], ["kind", "Not an invoice"], ["supplier", "New supplier"]];
+let docs = [], tab = "waiting", open = null, reading = "", turn = 0, drawn = "";
+const drafts = {};  // corrections typed but not saved yet, kept when you look at another document
+
+const list = make("section", { className: "list" }), paper = make("section", { className: "paper" }), form = make("section", { className: "form" });
+list.setAttribute("aria-label", "Documents"); paper.setAttribute("aria-label", "The page"); form.setAttribute("aria-label", "Details");
+
+// "ready" for over two minutes means n8n stopped halfway, so a person gets it
+const place = d => d.status === "ready" ? Date.now() / 1000 - d.created > 120 ? "waiting" : "" : d.status;
+const inTab = d => place(d) === tab;
+const nameOf = d => d.fields.seller || d.subject || d.filename || "Unnamed document";
+const when = s => { const t = new Date(s * 1000), today = t.toDateString() === new Date().toDateString();
+  return today ? t.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : t.toLocaleDateString([], { day: "numeric", month: "short" }); };
+const amount = d => d.amount == null ? "" : `${d.currency} ${d.amount.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`.trim();
+const dayOf = d => d.day ? new Date(d.day + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : d.fields.date || "";
+const byWhom = d => d.saved_by === "Person" ? "Checked by a person" : "Passed every check";
+function short(d) {
+  if (!d.reasons.length) return "Moved back to check";
+  const has = SHORT.find(([f]) => d.reasons.some(r => r[0] === f)), text = d.reasons.map(r => r[1]).join(" ");
+  if (!has) return "Needs a look";
+  if (has[0] === "file") return d.filename ? "Can't open the file" : "No file attached";
+  if (/already saved/.test(text)) return "Saved before";
+  return has[1].replace("is unclear", new RegExp(`couldn't find the ${has[0].replace("_", " ")}`).test(text) ? "is missing" : "is unclear");
+}
+
+async function api(url, options) {
+  let r;
+  try { r = await fetch(url, options); } catch { throw new Error("The service isn't running. Start it again, then retry."); }
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof body.detail === "string" ? body.detail : "That didn't work. Try again.");
+  return body;
+}
+const post = (url, body) => api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+function say(text, ms, undo) {
+  $("toast").replaceChildren(text, ...(undo ? [make("button", { textContent: "Undo", onclick: undo })] : [])); $("toast").hidden = !text;
+  clearTimeout(say.t); if (ms) say.t = setTimeout(() => say(""), ms);
+}
+
+function drawTabs() {
+  for (const b of document.querySelectorAll("nav button")) {
+    const t = b.dataset.tab, n = docs.filter(d => place(d) === t).length;
+    b.setAttribute("aria-pressed", t === tab);
+    b.replaceChildren(TABS[t], make("span", { textContent: n, className: n ? "some" : "" }));
+  }
+}
+
+function drawList(force) {
+  drawTabs();
+  const mine = docs.filter(inTab), look = JSON.stringify([mine.map(d => [d.id, d.status, d.fields, d.reasons]), tab, open, reading]);
+  if (look === drawn && !force) return;  // leave the list alone while nothing changed
+  drawn = look;
+  const focus = document.activeElement?.dataset?.id, old = [list.scrollTop, list.scrollLeft];
+  list.replaceChildren(...[
+    tab !== "waiting" ? make("button", { className: "back", textContent: "Back to the list", onclick: () => sheet() }) : null,
+    tab === "waiting" && reading ? make("div", { className: "now" }, "Reading", make("b", { textContent: reading })) : null,
+    ...mine.map(d => {
+      const more = tab === "waiting" && d.reasons.length > 1 ? ` +${d.reasons.length - 1}` : "";
+      const b = make("button", { className: "slip", onclick: () => show(d.id) }, make("b", { textContent: nameOf(d) }), make("em", { textContent: amount(d) }),
+        make("i", {}, tab === "waiting" ? make("mark", { textContent: short(d) }) : d.fields.invoice_number || d.subject || "", more), make("small", { textContent: when(d.created) }));
+      b.dataset.id = d.id; b.setAttribute("aria-current", d.id === open);
+      return b;
+    })].filter(Boolean));
+  [list.scrollTop, list.scrollLeft] = old;
+  if (focus) list.querySelector(`[data-id="${focus}"]`)?.focus();
+}
+
+const nothing = (title, text) => make("div", { className: "none" }, make("b", { textContent: title }), text);
+
+function panes() { $("main").className = tab; if (!paper.isConnected) $("main").replaceChildren(list, paper, form); }
+
+function empty() {  // only the "To check" tab
+  open = null; history.replaceState(null, "", location.pathname); panes(); drawList(true); form.hidden = true;
+  const all = docs.length, saved = docs.filter(d => d.status === "saved").length;
+  paper.replaceChildren(reading ? nothing("Reading the first email", "Anything it isn't sure about will show up here.")
+    : all ? nothing("All checked", `${saved} of ${all} documents are saved. New emails show up here when something needs a person.`)
+      : nothing("No emails yet", "Send an invoice to the mailbox, or drop a file here to have it read."));
+}
+
+function sheet() {  // "Saved" and "Rejected" as one table
+  open = null; drawn = ""; history.replaceState(null, "", location.pathname); drawTabs(); $("main").className = "sheet " + tab;
+  const mine = docs.filter(inTab), saved = tab === "saved";
+  if (!mine.length) return $("main").replaceChildren(saved ? nothing("Nothing saved yet", "Invoices land here once they pass every check or you approve them.") : nothing("Nothing rejected", "Documents you turn down are kept here."));
+  const sums = {};
+  for (const d of mine) if (d.amount != null) sums[d.currency] = (sums[d.currency] ?? 0) + d.amount;
+  const cell = (text, className = "") => make("td", { textContent: text, className });
+  $("main").replaceChildren(make("div", { className: "books" }, make("table", {},
+    make("thead", {}, make("tr", {}, ...[["Seller"], ["Number"], ["Date", "more"], [saved ? "Saved because" : "Why it stopped", "more"], ["Total", "num"]].map(([t, c]) => make("th", { textContent: t, className: c ?? "", scope: "col" })))),
+    make("tbody", {}, ...mine.map(d => make("tr", { onclick: () => show(d.id) }, make("td", {}, make("button", { textContent: nameOf(d) })),
+      cell(d.fields.invoice_number || "None"), cell(dayOf(d), "more"), cell(saved ? byWhom(d) : short(d), "more"), cell(amount(d), "num")))),
+    saved ? make("tfoot", {}, ...Object.entries(sums).map(([c, n], i) => make("tr", {}, make("td", { textContent: i ? "" : "Total" }), cell(""), cell("", "more"), cell("", "more"), cell(amount({ currency: c, amount: n }), "num")))) : null)));
+}
+
+const stamp = (kind, note, fresh) => make("div", { className: `stamp ${kind} ${fresh ? "new" : ""}` }, make("b", { textContent: TABS[kind] }), note);
+
+async function show(id) {
+  const mine = ++turn; let d;
+  try { d = await api(`/documents/${id}`); } catch (e) { say(e.message, 4000); return go(tab); }
+  if (mine !== turn) return;  // another one was picked while this was loading
+  open = id; tab = d.status === "ready" ? "waiting" : d.status; history.replaceState(null, "", "#" + id);
+  panes(); drawList(true);
+  list.querySelector("[aria-current=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  const locked = tab !== "waiting", asked = new Set(d.reasons.flatMap(r => r[0] === "sums" ? ["subtotal", "tax", "total"] : [r[0]]));
+
+  const inputs = {}, spots = {};
+  const point = f => { for (const [k, all] of Object.entries(spots)) all.forEach(m => m.classList.toggle("on", k === f)); };
+  paper.classList.remove("big"); let page = null;
+  if (!d.filename) paper.replaceChildren(nothing("No page to show", "Nothing was attached to this email."));
+  else {
+    const img = make("img", { src: `/documents/${id}/page.jpg`, alt: "First page of " + d.filename });
+    page = make("div", { className: "page", title: "Click to zoom", onclick: () => paper.classList.toggle("big") }, img);
+    img.onerror = () => paper.replaceChildren(nothing("No page to show", "This file couldn't be opened."));
+    img.onload = () => {
+      for (const [f, boxes] of Object.entries(d.marks)) if (f !== "currency" || asked.has(f)) spots[f] = boxes.map(([x, y, w, h]) => {
+        const m = make("button", { className: "mark" + (!locked && asked.has(f) ? " ask" : ""), title: FIELDS.find(x => x[0] === f)?.[1] ?? "Message aimed at an AI", tabIndex: -1,
+          onclick: e => { e.stopPropagation(); inputs[f]?.focus(); } });
+        m.style.cssText = `left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${h * 100}%`;
+        return m;
+      });
+      page.append(...Object.values(spots).flat());
+      if (locked) page.append(stamp(tab, tab === "saved" ? byWhom({ saved_by: d.log.findLast(l => /^(Approved|Saved)/.test(l.what))?.who }) : "Turned down"));
+    };
+    paper.replaceChildren(page);
+  }
+
+  const error = make("p", { className: "error", hidden: true }); error.setAttribute("role", "alert");
+  const draft = locked ? {} : drafts[id] ?? {};
+  const fields = make("div", { className: "fields" }, ...FIELDS.map(([f, label, cls]) => {
+    if (locked && !d.fields[f]) return null;
+    inputs[f] = make("input", { id: "f-" + f, value: draft[f] ?? d.fields[f] ?? "", readOnly: locked, autocomplete: "off", maxLength: 200, onfocus: () => point(f), onblur: () => point(null),
+      oninput: e => { (drafts[id] ??= {})[f] = e.target.value; } });
+    const ask = !locked && asked.has(f);
+    if (ask) inputs[f].setAttribute("aria-describedby", "why");
+    return make("div", { className: `${cls ?? ""} ${ask ? "ask" : ""}` }, make("label", { htmlFor: "f-" + f, textContent: label }), inputs[f]);
+  }));
+  const log = make("details", { open: locked }, make("summary", { textContent: "What happened" }),
+    make("ol", {}, ...d.log.map(l => make("li", {}, make("time", { textContent: when(l.at) }), make("span", { textContent: `${l.who}: ${l.what}` })))));
+  const scroll = make("div", { className: "scroll" }, make("h2", { textContent: nameOf(d) }),
+    make("p", { className: "from" }, d.sender ? `From ${d.sender}. ` : "Added by hand. ", d.subject ? `“${d.subject}” ` : "", d.filename ? make("a", { href: `/documents/${id}/file`, textContent: "Download the file" }) : null),
+    d.reasons.length ? make("ul", { className: "why", id: "why" }, ...d.reasons.map(r => make("li", { textContent: r[1] }))) : null, fields, log);
+
+  const decide = async (what, body) => {
+    const buttons = form.querySelectorAll(".do button"); buttons.forEach(b => b.disabled = true); error.hidden = true;
+    const queue = docs.filter(inTab), at = queue.findIndex(x => x.id === id), next = queue[at + 1] ?? queue[at - 1], mine = turn;
+    try {
+      await post(`/documents/${id}/${what}`, body);
+      delete drafts[id];
+      page?.append(stamp(what === "approve" ? "saved" : "rejected", what === "approve" ? "Checked by a person" : "Turned down", true));
+      say(`${nameOf(d)} ${what === "approve" ? "saved" : "rejected"}.`, 7000, async () => { say(""); try { await post(`/documents/${id}/reopen`, {}); await load(); show(id); } catch (e) { say(e.message, 4000); } });
+      await pause(page ? 950 : 0);
+      if (mine !== turn) return load().then(() => drawList());  // you already moved on
+      await load(); next ? show(next.id) : empty();
+    } catch (e) { error.textContent = e.message; error.hidden = false; buttons.forEach(b => b.disabled = false); }
+  };
+  const actions = make("div", { className: "do" }, error, make("div", {}, ...(locked
+    ? [make("button", { textContent: "Move back to check", onclick: async () => { try { await post(`/documents/${id}/reopen`, {}); await load(); show(id); } catch (e) { error.textContent = e.message; error.hidden = false; } } })]
+    : [make("button", { className: "yes", textContent: "Approve and save", onclick: () => decide("approve", { fields: Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, i.value])) }) }),
+      make("button", { className: "no", textContent: "Reject", onclick: () => decide("reject", {}) })])));
+  form.replaceChildren(scroll, actions); form.hidden = false;
+}
+
+function go(t) {
+  tab = t; turn++;
+  if (t !== "waiting") return sheet();
+  const first = docs.find(inTab); first ? show(first.id) : empty();
+}
+
+async function load() { const [all, now] = await Promise.all([api("/documents"), api("/now")]); docs = all; reading = now.reading; }
+
+async function refresh() {
+  const before = JSON.stringify([docs, reading]);
+  try { await load(); } catch (e) { return say(e.message, 3500); }
+  if (before === JSON.stringify([docs, reading])) return;
+  if (open) return drawList();
+  go(tab);
+}
+
+async function add(file) {
+  if (!file) return;
+  say("Reading it. This takes a few seconds."); const body = new FormData(); body.append("file", file);
+  try { const d = await api("/read", { method: "POST", body }); await load(); say(""); show(d.id); } catch (e) { say(e.message, 6000); }
+}
+
+for (const b of document.querySelectorAll("nav button")) b.onclick = () => go(b.dataset.tab);
+$("add").onchange = e => { add(e.target.files[0]); e.target.value = ""; };
+addEventListener("dragover", e => { e.preventDefault(); if (e.dataTransfer.types.includes("Files")) document.body.classList.add("drop"); });
+addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("drop"); });
+addEventListener("drop", e => { e.preventDefault(); document.body.classList.remove("drop"); add(e.dataTransfer.files[0]); });
+addEventListener("hashchange", () => +location.hash.slice(1) && show(+location.hash.slice(1)));
+load().then(() => +location.hash.slice(1) ? show(+location.hash.slice(1)) : go("waiting")).catch(e => say(e.message, 5000));
+setInterval(refresh, 2000);
+</script>
+</html>

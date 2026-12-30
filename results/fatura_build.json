@@ -1,0 +1,28 @@
+{
+ "layouts": 20,
+ "invoices": 20,
+ "fields_right": 74,
+ "fields_scored": 75,
+ "by_field": {
+  "seller": [
+   14,
+   15
+  ],
+  "invoice_number": [
+   20,
+   20
+  ],
+  "date": [
+   20,
+   20
+  ],
+  "total": [
+   20,
+   20
+  ]
+ },
+ "saved_without_asking": 12,
+ "saved_with_a_mistake": 0,
+ "asked": 8,
+ "asked_and_needed": 7
+}

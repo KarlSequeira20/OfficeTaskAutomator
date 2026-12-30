@@ -1,0 +1,28 @@
+[
+ {
+  "id": "officeImap0000001",
+  "name": "Pretend mailbox",
+  "type": "imap",
+  "data": {
+   "user": "invoices@office.test",
+   "password": "test",
+   "host": "mail",
+   "secure": false,
+   "port": 3143,
+   "allowUnauthorizedCerts": false
+  }
+ },
+ {
+  "id": "officeSmtp0000001",
+  "name": "Pretend mail sender",
+  "type": "smtp",
+  "data": {
+   "user": "invoices@office.test",
+   "password": "test",
+   "host": "mail",
+   "secure": false,
+   "port": 3025,
+   "disableStartTls": true
+  }
+ }
+]

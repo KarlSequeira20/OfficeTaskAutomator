@@ -1,0 +1,20 @@
+# n8n runs the workflow. GreenMail is a pretend mailbox, so no real email account is needed.
+services:
+  n8n:
+    image: n8nio/n8n:2.50.21
+    ports: ["127.0.0.1:5678:5678"]
+    environment:
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      N8N_TEMPLATES_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_SECURE_COOKIE: "false"
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: ["n8n_data:/home/node/.n8n", "./n8n:/setup:ro"]
+  mail:
+    image: greenmail/standalone:2.1.19
+    ports: ["127.0.0.1:3025:3025", "127.0.0.1:3143:3143"]
+    environment:
+      GREENMAIL_OPTS: "-Dgreenmail.setup.test.smtp -Dgreenmail.setup.test.imap -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.auth.disabled"
+volumes:
+  n8n_data:

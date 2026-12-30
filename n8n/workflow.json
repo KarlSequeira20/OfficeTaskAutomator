@@ -1,0 +1,464 @@
+{
+ "id": "officeTaskAuto001",
+ "name": "Office task automator",
+ "active": true,
+ "nodes": [
+  {
+   "parameters": {
+    "mailbox": "INBOX",
+    "postProcessAction": "read",
+    "format": "simple",
+    "downloadAttachments": true,
+    "options": {
+     "customEmailConfig": "[\"UNSEEN\"]",
+     "trackLastMessageId": false
+    }
+   },
+   "id": "c437f1d6-d589-550f-845a-86cd6f44100d",
+   "name": "Email arrives",
+   "type": "n8n-nodes-base.emailReadImap",
+   "typeVersion": 2.2,
+   "position": [
+    0,
+    300
+   ],
+   "credentials": {
+    "imap": {
+     "id": "officeImap0000001",
+     "name": "Pretend mailbox"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "mode": "runOnceForAllItems",
+    "jsCode": "// One item for each attached file, so an email with three invoices is handled three times.\nconst out = [];\nfor (const item of $input.all()) {\n  const j = item.json;\n  const email = {\n    sender: String(j.from ?? ''),\n    subject: String(j.subject ?? ''),\n    message_key: String(j.metadata?.['message-id'] ?? j.attributes?.uid ?? ''),\n  };\n  const files = Object.values(item.binary ?? {});\n  if (!files.length) out.push({ json: { ...email, has_file: false } });\n  files.forEach((file, i) =>\n    out.push({ json: { ...email, message_key: email.message_key + '#' + i, has_file: true }, binary: { file } }));\n}\nreturn out;"
+   },
+   "id": "44ac646f-4fe2-5c1f-89a3-b8a32b4e7099",
+   "name": "One item per file",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    220,
+    300
+   ]
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "combinator": "and",
+     "conditions": [
+      {
+       "id": "c1",
+       "leftValue": "={{ $json.has_file }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ]
+    },
+    "options": {}
+   },
+   "id": "65986ce7-3f44-5b5f-b19d-fe8b6bb84280",
+   "name": "Has a file?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    440,
+    300
+   ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "http://host.docker.internal:4860/read",
+    "sendBody": true,
+    "contentType": "multipart-form-data",
+    "bodyParameters": {
+     "parameters": [
+      {
+       "parameterType": "formBinaryData",
+       "name": "file",
+       "inputDataFieldName": "file"
+      },
+      {
+       "name": "sender",
+       "value": "={{ $json.sender }}"
+      },
+      {
+       "name": "subject",
+       "value": "={{ $json.subject }}"
+      },
+      {
+       "name": "message_key",
+       "value": "={{ $json.message_key }}"
+      }
+     ]
+    },
+    "options": {
+     "timeout": 180000,
+     "batching": {
+      "batch": {
+       "batchSize": 1,
+       "batchInterval": 0
+      }
+     }
+    }
+   },
+   "id": "dc08ac62-bfbd-5f6e-b895-d8827a5b98ea",
+   "name": "Read and check it",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    680,
+    200
+   ],
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 5000,
+   "onError": "continueErrorOutput"
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "combinator": "and",
+     "conditions": [
+      {
+       "id": "c1",
+       "leftValue": "={{ $json.status }}",
+       "rightValue": "ready",
+       "operator": {
+        "type": "string",
+        "operation": "equals"
+       }
+      }
+     ]
+    },
+    "options": {}
+   },
+   "id": "ca5eb6ca-46b1-5f14-b52c-a61d1bb51c87",
+   "name": "Every check passed?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    920,
+    120
+   ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "=http://host.docker.internal:4860/documents/{{ $json.id }}/save",
+    "options": {}
+   },
+   "id": "645f7947-6004-5904-a565-65c453d79a02",
+   "name": "Save it",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1160,
+    20
+   ],
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 2000,
+   "onError": "continueErrorOutput"
+  },
+  {
+   "parameters": {
+    "fromEmail": "invoices@office.test",
+    "toEmail": "={{ $json.sender }}",
+    "subject": "=We have your {{ $json.fields.kind }} {{ $json.fields.invoice_number }}",
+    "emailFormat": "text",
+    "text": "=Hello,\n\nThank you. We have received your {{ $json.summary }}.\n\nThis is an automatic message.",
+    "options": {
+     "appendAttribution": false
+    }
+   },
+   "id": "c0373e95-630b-5a27-99e9-0fcdb28a47af",
+   "name": "Tell the sender",
+   "type": "n8n-nodes-base.emailSend",
+   "typeVersion": 2.1,
+   "position": [
+    1620,
+    -60
+   ],
+   "credentials": {
+    "smtp": {
+     "id": "officeSmtp0000001",
+     "name": "Pretend mail sender"
+    }
+   },
+   "onError": "continueRegularOutput",
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 2000
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "http://host.docker.internal:4860/ask",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify({ sender: $('One item per file').item.json.sender, subject: $('One item per file').item.json.subject, message_key: $('One item per file').item.json.message_key, reason: $('One item per file').item.json.has_file ? 'Reading it failed three times. The file is still in the mailbox.' : 'The email has no file attached.' }) }}",
+    "options": {}
+   },
+   "id": "634d5a0d-d65c-5e2d-9b6d-912e968bbfdb",
+   "name": "Put it in the review list",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    920,
+    400
+   ],
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 5000,
+   "onError": "continueErrorOutput"
+  },
+  {
+   "parameters": {
+    "fromEmail": "invoices@office.test",
+    "toEmail": "finance@office.test",
+    "subject": "=Please check: {{ $json.fields.seller || $json.subject || 'a document' }}",
+    "emailFormat": "text",
+    "text": "=This one needs a person:\n\n{{ $json.reasons.map(r => '- ' + r[1]).join('\\n') }}\n\nOpen it: http://localhost:4860/#{{ $json.id }}",
+    "options": {
+     "appendAttribution": false
+    }
+   },
+   "id": "5ee84ff3-0905-5d66-9583-35d658dcd803",
+   "name": "Ask a person",
+   "type": "n8n-nodes-base.emailSend",
+   "typeVersion": 2.1,
+   "position": [
+    1620,
+    260
+   ],
+   "credentials": {
+    "smtp": {
+     "id": "officeSmtp0000001",
+     "name": "Pretend mail sender"
+    }
+   },
+   "onError": "continueRegularOutput",
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 2000
+  },
+  {
+   "parameters": {
+    "fromEmail": "invoices@office.test",
+    "toEmail": "finance@office.test",
+    "subject": "=Not processed: {{ $('One item per file').item.json.subject || 'an email' }}",
+    "emailFormat": "text",
+    "text": "=The reading service is down, so this email was not processed. It is still in the invoices mailbox.\n\nFrom: {{ $('One item per file').item.json.sender }}\nSubject: {{ $('One item per file').item.json.subject }}",
+    "options": {
+     "appendAttribution": false
+    }
+   },
+   "id": "b76407a5-c31f-5a3c-b99a-a38089a57d67",
+   "name": "Email a person directly",
+   "type": "n8n-nodes-base.emailSend",
+   "typeVersion": 2.1,
+   "position": [
+    1620,
+    480
+   ],
+   "credentials": {
+    "smtp": {
+     "id": "officeSmtp0000001",
+     "name": "Pretend mail sender"
+    }
+   },
+   "onError": "continueRegularOutput",
+   "retryOnFail": true,
+   "maxTries": 3,
+   "waitBetweenTries": 2000
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "combinator": "and",
+     "conditions": [
+      {
+       "id": "c1",
+       "leftValue": "={{ $json.status }}",
+       "rightValue": "saved",
+       "operator": {
+        "type": "string",
+        "operation": "equals"
+       }
+      }
+     ]
+    },
+    "options": {}
+   },
+   "id": "f3ac1342-c81a-5b32-aacf-423ad1b8f48c",
+   "name": "Saved?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    1380,
+    20
+   ]
+  }
+ ],
+ "connections": {
+  "Email arrives": {
+   "main": [
+    [
+     {
+      "node": "One item per file",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "One item per file": {
+   "main": [
+    [
+     {
+      "node": "Has a file?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Has a file?": {
+   "main": [
+    [
+     {
+      "node": "Read and check it",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Put it in the review list",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Read and check it": {
+   "main": [
+    [
+     {
+      "node": "Every check passed?",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Put it in the review list",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Every check passed?": {
+   "main": [
+    [
+     {
+      "node": "Save it",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Ask a person",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Save it": {
+   "main": [
+    [
+     {
+      "node": "Saved?",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Email a person directly",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Put it in the review list": {
+   "main": [
+    [
+     {
+      "node": "Ask a person",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Email a person directly",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Saved?": {
+   "main": [
+    [
+     {
+      "node": "Tell the sender",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Ask a person",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "timezone": "Asia/Dubai"
+ }
+}
