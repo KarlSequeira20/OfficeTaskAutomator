@@ -8,7 +8,11 @@ This is a personal project by [Karl Sequeira](https://karlsequeira.in).
 
 ![The review page, with the wrong sums highlighted on the invoice](docs/screen.jpg)
 
-[Watch the one-minute demo](docs/demo.mp4)
+**Demo, one minute, no sound:**
+
+https://github.com/user-attachments/assets/70d5a980-5af6-4cce-8c9d-90aa310f42e3
+
+Real emails go through n8n in the demo. Only the waiting while the AI reads is cut out.
 
 ## How well it works
 
